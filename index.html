@@ -47,6 +47,10 @@ main{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid
 .caps em{font:600 14px Inter,sans-serif;font-style:normal;letter-spacing:0;color:var(--ink)}
 .pbar .who{flex:1}
 .think{font-size:14px;color:var(--fl2);display:none}.think.on{display:block}
+.hintb{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--fl);color:#1b1206;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 4px 14px rgba(255,138,31,.35);display:inline-flex;align-items:center;gap:6px}
+.hintb::before{content:"";width:10px;height:10px;border-radius:50%;background:#1b1206;box-shadow:0 0 0 3px rgba(27,18,6,.25)}
+.hintb:disabled{opacity:.35;box-shadow:none;cursor:default}
+.coach .idea{color:#9fd3ff}
 .board{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;border-radius:8px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 6px #2a1a10;container-type:inline-size;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .sq{position:relative;border:0;padding:0;background:var(--lt);cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
 .sq.d{background:var(--dk)}
@@ -75,7 +79,7 @@ main{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid
 .seg>span{font-size:14px;color:var(--mute);margin-right:4px}
 .seg button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:15px;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .btn{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:700;padding:0 10px}
 .btn.go{background:var(--fl);color:#1b1206;border-color:var(--fl)}
 .btn:disabled{opacity:.4;cursor:default}
@@ -163,10 +167,10 @@ main{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid
 
 <main>
  <div class="board-col">
-  <div class="pbar"><div class="av" id="bav">Y</div><div class="who"><div class="pn" id="bname">Yoyo</div><div class="caps" id="bcap"></div></div><div class="think" id="think">Thinking…</div></div>
+  <div class="pbar"><div class="av" id="bav">Y</div><div class="who"><div class="pn" id="bname">Yoyo</div><div class="caps" id="bcap"></div></div><div class="think" id="think">Thinking…</div><button class="hintb" id="hint" aria-label="Hint: show the best move">Hint</button></div>
   <div class="board" id="board" role="grid" aria-label="Chess board"></div>
   <div class="pbar"><div class="av me" id="mav">Me</div><div class="who"><div class="pn"><span id="mname">You</span> <small id="mer"></small></div><div class="caps" id="mcap"></div></div></div>
-  <div class="coach" aria-live="polite"><div class="cav"><img id="cavimg" alt=""></div><div class="cb"><div class="ch"><b>Coach Yoyo</b><span class="lab" id="clab" hidden></span><span class="cmv" id="cmv"></span><button class="ctog" id="ctog" aria-pressed="true">Coach on</button></div><p id="cfb"></p><p class="now" id="cnow"></p><div class="crow" id="crow"></div></div></div>
+  <div class="coach" aria-live="polite"><div class="cav"><img id="cavimg" alt=""></div><div class="cb"><div class="ch"><b>Coach Yoyo</b><span class="lab" id="clab" hidden></span><span class="cmv" id="cmv"></span><button class="ctog" id="ctog" aria-pressed="true">Coach on</button></div><p id="cfb"></p><p class="now" id="cnow"></p><p class="idea" id="cidea"></p><div class="crow" id="crow"></div></div></div>
  </div>
 
  <div class="side">
@@ -187,7 +191,6 @@ main{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid
    <div class="acts">
     <button class="btn go" id="newg">New game</button>
     <button class="btn" id="undo">Take back</button>
-    <button class="btn" id="hint">Hint</button>
    </div>
    <p class="msg" id="msg"></p>
   </section>
@@ -244,6 +247,7 @@ function newGame(){
  G={duo,bot:bot.id,pc,states:[s],keys:[CE.key(s)],moves:[],over:null};
  token++;sel=-1;hintSq=[];CS={};save();render();FX.start();
  if(pref.coach!==false)coachSay({fb:duo?'I\'ll grade both of you after every move. May the better friend win.':'I\'m watching. After each move I\'ll tell you how it was and what to look out for.',now:''});
+ setTimeout(()=>{if(pref.coach!==false)suggest()},0);
  say(duo?`${NM('w')} moves first.`:pc==='w'?'You have White. Your move.':`You have Black. ${bot.name} moves first.`);
  botTurn();
 }
@@ -261,13 +265,13 @@ function push(m,quiet){
  G.states.push(ns);G.keys.push(CE.key(ns));G.moves.push({...m,san});
  if(quiet)return;
  const me=human(s.t),mv=G.moves[G.moves.length-1];
- if(pref.coach!==false){if(me){coachSay({wait:true,san:G.duo?`${NM(s.t)}: ${san}`:san,now:''});ask({kind:'coach',s,m}).then(r=>coachMove(mv,s,m,r.a))}if(G.duo||!me)coachThreat(ns,m)}
+ if(pref.coach!==false){if(me){coachSay({wait:true,san:G.duo?`${NM(s.t)}: ${san}`:san,now:'',idea:'',ideaShown:false});ask({kind:'coach',s,m}).then(r=>coachMove(mv,s,m,r.a))}if(G.duo||!me)coachThreat(ns,m)}
  if(san.includes('+')||san.includes('#'))FX.check();else if(m.k)FX.castle();else if(m.cap)FX.capture(me);else FX.move(me);
  const st=CE.status(ns,G.keys);
  save();render(m);
  if(st)return end(st);
  say(human(ns.t)?(CE.inCheck(ns)?`Check! ${G.duo?NM(ns.t)+', get':'Get'} your king out.`:G.duo?`${NM(ns.t)}'s move.`:'Your move.'):'');
- if(!human(ns.t))botTurn();
+ if(!human(ns.t))botTurn();else if(pref.coach!==false)suggest();
 }
 
 /* ---------- Bot ---------- */
@@ -360,17 +364,49 @@ function paintCoach(){
  $('cavimg').src=IMG('win')||INIT('coach');
  const on=pref.coach!==false,l=$('clab');
  $('ctog').textContent=on?'Coach on':'Coach off';$('ctog').setAttribute('aria-pressed',on);
- if(!on){l.hidden=true;$('cmv').textContent='';$('cfb').textContent='Coach is off. Turn it on for tips after every move.';$('cnow').textContent='';$('crow').innerHTML='';return}
- if(CS.wait){l.hidden=true;$('cmv').textContent=CS.san||'';$('cfb').textContent='Looking at your move…';$('cnow').textContent='';$('crow').innerHTML='';return}
+ if(!on){l.hidden=true;$('cmv').textContent='';$('cfb').textContent='Coach is off. Turn it on for tips after every move.';$('cnow').textContent='';$('cidea').textContent='';$('crow').innerHTML='';return}
+ if(CS.wait){l.hidden=true;$('cmv').textContent=CS.san||'';$('cfb').textContent='Looking at your move…';$('cnow').textContent='';$('cidea').textContent='';$('crow').innerHTML='';return}
  l.hidden=!CS.lab;if(CS.lab){l.textContent=CS.lab;l.className='lab '+CS.k}
  $('cmv').textContent=CS.lab?CS.san||'':'';
- $('cfb').innerHTML=CS.fb||'';$('cnow').innerHTML=CS.now||'';
- $('crow').innerHTML=CS.retry&&G&&!G.over?'<button class="go" id="retry">Try again</button><button id="cshow">Show the better move</button>':'';
+ $('cfb').innerHTML=CS.fb||'';$('cnow').innerHTML=CS.now||'';$('cidea').innerHTML=CS.idea&&G&&!G.over?`<b>Coach's idea:</b> ${CS.idea}`:'';
+ $('crow').innerHTML=G&&!G.over?(CS.retry?'<button class="go" id="retry">Try again</button><button id="cshow">Show the better move</button>':'')+(CS.idea&&!CS.ideaShown?'<button id="cme">Show me</button>':''):'';
 }
 $('crow').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='cme'){showSug();return}
  const bm=CS.bestM,bs=CS.bestSan;$('undo').onclick();
  if(b.id==='cshow'&&bm){hintSq=[bm.f,bm.t];render();coachSay({lab:null,fb:`The better move is highlighted in blue: <b>${bs}</b>. Can you see why?`,now:''})}};
-$('ctog').onclick=()=>{pref.coach=pref.coach===false;sv('yc.pref',pref);CS={fb:pref.coach?'Coach is on. Make a move and I\'ll tell you how it was.':''};paintCoach()};
+$('ctog').onclick=()=>{pref.coach=pref.coach===false;sv('yc.pref',pref);CS={fb:pref.coach?'Coach is on. Make a move and I\'ll tell you how it was.':''};paintCoach();if(pref.coach)suggest()};
+/* Coach's idea for the next move: described in words first, shown on the board on request. */
+let sugTok=0;
+function describe(s,m,ls){
+ const ns=CE.make(s,m),san=CE.san(s,m,ls),u=m.pc.toLowerCase(),me=s.t,n=Math.floor(G.moves.length/2)+1,an=w=>(/^[aeiou]/.test(w)?'an ':'a ')+w;
+ if(san.includes('#'))return'There\'s a checkmate on the board. Can you find it?';
+ if(m.pr)return'Your pawn can reach the last rank and become a queen!';
+ if(m.k)return'Good moment to castle: it tucks your king away and brings a rook into play.';
+ const was=CE.hanging(s.b,me).find(h=>h.sq===m.f);
+ if(m.cap&&(CE.hanging(s.b,opp(me)).some(h=>h.sq===m.t)||CE.V[m.cap.toLowerCase()]>CE.V[u]))return`Look for a capture: you can win ${an(pn(m.cap))}.`;
+ if(was)return`Your ${pn(m.pc)} on ${CE.sq(m.f)} is under attack. Find it a safe square.`;
+ if(m.cap)return`A trade looks good here: take ${an(pn(m.cap))}.`;
+ if(san.includes('+'))return`A check with your ${pn(m.pc)} looks strong.`;
+ if(n<=10&&/[nb]/.test(u)&&(m.f>>3)===(me==='w'?7:0))return`Bring another piece out: your ${pn(m.pc)} wants to join the game.`;
+ if(u==='p'&&n<=6&&/[cde]/.test('abcdefgh'[m.t&7]))return'Grab some space in the centre with a pawn.';
+ return`I like a ${pn(m.pc)} move here. Which square helps it most?`}
+function suggest(show){
+ if(!G||G.over||!human(S().t))return;
+ const s=S(),n=G.moves.length,my=++sugTok;
+ if(pref.coach!==false&&!show)coachSay({idea:'',ideaShown:false});
+ ask({kind:'move',s,bot:{d:4,ms:1000,noise:0,blunder:0}}).then(r=>{
+  if(my!==sugTok||!G||G.over||G.moves.length!==n||!r.m)return;
+  const ls=CE.legal(S()),m=ls.find(x=>x.f===r.m.f&&x.t===r.m.t&&(x.pr||null)===(r.m.pr||null));if(!m)return;
+  G.sug={n,f:m.f,t:m.t,san:CE.san(S(),m,ls)};
+  if(pref.coach!==false)coachSay({idea:describe(S(),m,ls),ideaShown:false});
+  if(show)showSug()})}
+function showSug(){
+ if(!G||G.over)return;
+ if(!G.sug||G.sug.n!==G.moves.length)return suggest(true);
+ hintSq=[G.sug.f,G.sug.t];sel=-1;render();
+ if(pref.coach!==false)coachSay({idea:`${CS.idea?CS.idea+' ':''}It's <b>${G.sug.san}</b>, highlighted in blue.`,ideaShown:true});
+ say(`Try ${G.sug.san}.`)}
 const wp=cp=>50+50*(2/(1+Math.exp(-.00368208*Math.max(-1500,Math.min(1500,cp))))-1);
 function coachMove(mv,s,m,a){
  if(!G||G.moves.indexOf(mv)<0)return;
@@ -502,20 +538,16 @@ $('undo').onclick=()=>{
  else{do{G.states.pop();G.keys.pop();G.moves.pop()}while(G.moves.length&&S().t!==G.pc);
   if(S().t!==G.pc){save();render();return botTurn()}}
  sel=-1;hintSq=[];save();render();say('Move taken back.');if(pref.coach!==false)coachSay({lab:null,retry:false,fb:'Move taken back. Have another look: checks, captures, threats.',now:''});
+ if(pref.coach!==false)suggest();
 };
-$('hint').onclick=()=>{
- if(G.over||!human(S().t))return;say('Asking Grandmaster Yoyo…');
- const s=S(),my=token,cfg={d:4,ms:1200,noise:0,blunder:0};
- const show=m=>{if(my!==token||!m)return;hintSq=[m.f,m.t];sel=-1;render();say(`Try ${CE.san(S(),CE.legal(S()).find(x=>x.f===m.f&&x.t===m.t&&(x.pr||null)===(m.pr||null)))}.`)};
- ask({kind:'move',s,bot:cfg}).then(r=>show(r.m));
-};
+$('hint').onclick=()=>{if(G.over||!human(S().t))return;say('Coach Yoyo is looking…');showSug()};
 {const sb=$('fxs'),hb=$('fxh');
  const paint=()=>{sb.textContent=FX.sound?'Sound on':'Sound off';sb.setAttribute('aria-pressed',FX.sound);hb.textContent=FX.haptic?'Vibration on':'Vibration off';hb.setAttribute('aria-pressed',FX.haptic)};
  sb.onclick=()=>{FX.set('sound',!FX.sound);paint();if(FX.sound)setTimeout(()=>FX.move(true),150)};hb.onclick=()=>{FX.set('haptic',!FX.haptic);paint()};paint()}
 
 window.refreshPhotos=()=>{if(G)render();paintCoach()};
 paintCoach();record();
-if(restore()){render();say(S().t===G.pc?'Welcome back. Your move.':'');botTurn()}else newGame();
+if(restore()){render();say(S().t===G.pc?'Welcome back. Your move.':'');botTurn();if(pref.coach!==false)suggest()}else newGame();
 }
 </script>
 <script src="lock.js"></script>
