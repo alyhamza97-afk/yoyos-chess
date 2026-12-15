@@ -133,8 +133,14 @@ function analyse(s,m){const ls=legal(s);
   let rep=null,rv=-Infinity;const rl=legal(ns);
   for(const x of order(rl)){const v=-search(make(ns,x),d-2,-Infinity,-rv,1);if(stop)break;if(v>rv){rv=v;rep=x}}
   if(stop)rep=null;
+  // Second-best score, only when the played move was the best one (used for "Great" moves)
+  let sv=null;
+  if(best&&best.f===m.f&&best.t===m.t&&(best.pr||null)===(m.pr||null)&&ls.length>1){
+   deadline=Math.max(deadline,Date.now()+1200);let v2=-Infinity;
+   for(const x of order(ls.slice()))if(x!==best){const v=-search(make(s,x),d-1,-Infinity,-v2,1);if(stop)break;if(v>v2)v2=v}
+   if(!stop)sv=v2}
   const sm=x=>x&&{f:x.f,t:x.t,pr:x.pr||null};
-  return{best:sm(best),bv,pv,rep:sm(rep),d}}
+  return{best:sm(best),bv,pv,rep:sm(rep),d,sv}}
  return null}
 
 /* ---- Puzzles: made from games the engine plays against itself ---- */
