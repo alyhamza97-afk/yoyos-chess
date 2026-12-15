@@ -1,5 +1,5 @@
 // Offline cache: the app shell is stored on first visit; fonts are cached when fetched.
-const V='yc-v9',SHELL=['./','index.html','engine.js','bot.js','fx.js','lock.js','puzzles.json','photos/meta.json','photos/win.bin','photos/lose.bin','photos/yoyo-face.bin','photos/kooty-face.bin','photos/yoyo-wins.bin','photos/kooty-wins.bin','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const V='yc-v10',SHELL=['./','index.html','engine.js','bot.js','fx.js','photo-lock.js','puzzles.json','photos/meta.json','photos/win.bin','photos/lose.bin','photos/yoyo-face.bin','photos/kooty-face.bin','photos/yoyo-wins.bin','photos/kooty-wins.bin','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;

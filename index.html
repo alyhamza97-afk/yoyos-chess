@@ -34,7 +34,7 @@ h1 span{color:var(--fl)}
 .chip{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:6px 14px;display:flex;align-items:baseline;gap:8px}
 .chip b{font:26px "Archivo Black",sans-serif;color:var(--fl2)}
 .chip small{color:var(--mute);font-size:14px}
-.fxc{display:flex;gap:6px}
+.fxc{display:flex;flex-wrap:wrap;gap:6px}
 .fxc button{min-height:36px;padding:0 12px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--mute);font-size:14px;font-weight:600;cursor:pointer}
 .fxc button[aria-pressed=false]{text-decoration:line-through;opacity:.6}
 main{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:28px;align-items:start}
@@ -740,7 +740,7 @@ if(pref.mode==='puz')pzEnter();
 else if(restore()){render();say(S().t===G.pc?'Welcome back. Your move.':'');botTurn();if(pref.coach!==false)suggest()}else newGame();
 }
 </script>
-<script src="lock.js"></script>
+<script src="photo-lock.js"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
 </html>

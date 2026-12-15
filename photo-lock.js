@@ -19,7 +19,7 @@ function ask(){
   $('lockov').classList.add('on');const i=$('lockin');i.value='';$('lockerr').textContent='';setTimeout(()=>i.focus(),50)}
 const ui=document.createElement('div');
 ui.innerHTML=`<div class="ov" id="lockov"><form class="pop" id="lockf" role="dialog" aria-modal="true" aria-labelledby="lockh"><div class="tx">
-<h2 id="lockh">Photos are locked</h2><p>Enter the passphrase to show the photos in the game. You only need to do this once on this phone.</p>
+<h2 id="lockh">Photos are locked</h2><p>Enter the passphrase to show the photos in the game. You only need to do this once on this phone. If you skip, you can tap Unlock photos at the top, and this box comes back next time you open the app.</p>
 <input id="lockin" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Passphrase" placeholder="Passphrase">
 <p id="lockerr" role="alert"></p>
 <div class="row"><button class="btn go" type="submit">Unlock</button><button class="btn" type="button" id="locknot">Play without photos</button></div></div></form></div>`;
@@ -31,12 +31,13 @@ st.textContent=`#lockin{width:100%;min-height:48px;margin-top:14px;border-radius
 document.head.appendChild(st);
 const btn=document.createElement('button');btn.id='lockbtn';btn.textContent='Unlock photos';btn.onclick=ask;
 document.querySelector('.fxc').appendChild(btn);
-$('locknot').onclick=()=>{$('lockov').classList.remove('on');try{localStorage.setItem(K+'.skip','1')}catch(e){}};
+try{localStorage.removeItem(K+'.skip')}catch(e){}
+$('locknot').onclick=()=>{$('lockov').classList.remove('on');try{sessionStorage.setItem(K+'.skip','1')}catch(e){}};
 $('lockf').onsubmit=async e=>{e.preventDefault();const p=$('lockin').value;if(!p.trim())return;$('lockerr').textContent='Unlocking…';
   try{const ph=await unlock(p);try{localStorage.setItem(K,norm(p))}catch(e){}$('lockov').classList.remove('on');done(ph)}
   catch(err){$('lockerr').textContent=meta?'That\'s not the passphrase. Try again.':'Couldn\'t load the photos. Open the app once while online.'}};
 if(!window.crypto||!crypto.subtle){btn.hidden=true;return}
 let saved=null;try{saved=localStorage.getItem(K)}catch(e){}
 if(saved)unlock(saved).then(done).catch(()=>{if(meta){try{localStorage.removeItem(K)}catch(e){}ask();$('lockerr').textContent='The passphrase has changed. Enter the new one.'}});
-else{let skip=null;try{skip=localStorage.getItem(K+'.skip')}catch(e){}if(!skip)ask()}
+else{let skip=null;try{skip=sessionStorage.getItem(K+'.skip')}catch(e){}if(!skip)ask()}
 })();
