@@ -136,6 +136,82 @@ function analyse(s,m){const ls=legal(s);
   const sm=x=>x&&{f:x.f,t:x.t,pr:x.pr||null};
   return{best:sm(best),bv,pv,rep:sm(rep),d}}
  return null}
-const api={hanging,attackers,analyse,MATE,START,fromFEN,legal,make,san,status,key,inCheck,sq,idx,think,evaluate,V};
+
+/* ---- Puzzles: made from games the engine plays against itself ---- */
+function toFEN(s){let f='';for(let r=0;r<8;r++){let e=0;for(let c=0;c<8;c++){const p=s.b[r*8+c];if(!p)e++;else{if(e){f+=e;e=0}f+=p}}if(e)f+=e;if(r<7)f+='/'}
+ const c=(s.c.K?'K':'')+(s.c.Q?'Q':'')+(s.c.k?'k':'')+(s.c.q?'q':'')||'-';
+ return`${f} ${s.t} ${c} ${s.ep<0?'-':sq(s.ep)} ${s.h} ${s.n}`}
+const uci=m=>sq(m.f)+sq(m.t)+(m.pr||'');
+function fromUci(s,u){return legal(s).find(m=>uci(m)===u)}
+/* Exact scores for every move at depth d (no time limit beyond ms). */
+function scoreAll(s,d,ms){deadline=Date.now()+ms;stop=false;
+ const out=[];for(const m of order(legal(s))){const v=-search(make(s,m),d-1,-Infinity,Infinity,1);if(stop)return null;out.push({m,v})}
+ return out.sort((a,b)=>b.v-a.v)}
+function bestOf(s,d,ms){deadline=Date.now()+ms;stop=false;let best=null,bv=-Infinity;
+ for(const m of order(legal(s))){const v=-search(make(s,m),d-1,-Infinity,-bv,1);if(stop)return null;if(v>bv){bv=v;best=m}}
+ return best&&{m:best,v:bv}}
+const M1=MATE-1000;
+/* Try to build a puzzle from position s, reached by the opponent's move last (from position prev). */
+function tryPuzzle(prev,last,s){
+ if(!legal(s).length)return null;
+ const base=evaluate(s);
+ if(Math.abs(base)>350)return null;
+ const quick=bestOf(s,2,400);if(!quick)return null;
+ if(quick.v<M1&&quick.v-base<220)return null;           // nothing worth a puzzle
+ const sc=scoreAll(s,4,4000);if(!sc||sc.length<2)return null;
+ const [b1,b2]=sc,me=s.t;
+ const mate=b1.v>M1;
+ if(mate){const n=Math.ceil((MATE-b1.v)/2);if(n>3||b2.v>=b1.v-1&&b2.v>M1)return null}
+ else{if(b1.v-base<250||b1.v<180||b1.v-b2.v<200)return null}
+ // reject the plain recapture
+ if(!mate&&last.cap&&b1.m.t===last.t&&b1.m.cap)return null;
+ // build the solution line
+ const line=[b1.m];let cur=make(s,b1.m),solverMoves=1;
+ const matDone=st=>{const e=st.t===me?evaluate(st):-evaluate(st);return e-base>=220};
+ while(true){
+  if(!legal(cur).length)break;                           // mate delivered
+  if(!mate&&matDone(cur)&&quiesceGain(cur,me)<120)break;  // gain banked, nothing hanging back
+  if(solverMoves>=(mate?3:3))return null;
+  const r=bestOf(cur,3,2000);if(!r)return null;line.push(r.m);cur=make(cur,r.m);
+  const sc2=scoreAll(cur,mate?3:3,3000);if(!sc2||!sc2.length)return null;
+  if(!mate&&sc2.length>1&&sc2[0].v-sc2[1].v<150)return null;
+  if(mate&&sc2[0].v<=M1)return null;
+  line.push(sc2[0].m);cur=make(cur,sc2[0].m);solverMoves++;
+ }
+ // difficulty
+ const first=b1.m,check=inCheck(make(s,first)),quiet=!first.cap&&!check&&!first.pr;
+ let r=mate?[0,600,1150,1550][Math.ceil((MATE-b1.v)/2)]:[0,650,1100,1450][solverMoves];
+ if(quiet)r+=200;if(check&&!mate)r-=50;
+ if(!mate&&first.cap&&solverMoves===1&&!attackers(s.b,first.t,opp(me)).length)r-=200; // free piece
+ if(quick.v<M1&&quick.v-base<220)r+=150;                 // only visible to a deeper look
+ r=Math.max(300,Math.round(r+(Math.random()*120-60)));
+ // theme
+ let theme;
+ if(mate)theme=`Mate in ${Math.ceil((MATE-b1.v)/2)}`;
+ else{const a1=make(s,first),hits=attackers0(a1.b,first.t,me);
+  if(first.cap&&!attackers(s.b,first.t,opp(me)).length&&solverMoves===1)theme='Hanging piece';
+  else if(hits>=2)theme='Fork';
+  else theme='Win material'}
+ return{fen:toFEN(prev),pre:uci(last),sol:line.map(uci),r,theme}}
+function quiesceGain(st,me){deadline=Date.now()+500;stop=false;const q=quiesce(st,-Infinity,Infinity,0),e=evaluate(st);return st.t===me?q-e:e-q}
+/* How many enemy pieces (knight or better, or the king) the piece on square t attacks. */
+function attackers0(b,t,me){let n=0;for(let i=0;i<64;i++){const p=b[i];if(!p||col(p)===me||/[pP]/.test(p))continue;
+ if(attackers(b,i,me).includes(t))n++}return n}
+/* Play a casual game and return the first puzzle found, or null. */
+function genPuzzle(opt={}){
+ let s=fromFEN(START);const plies=16+Math.floor(Math.random()*50);
+ for(let ply=0;ply<plies+40;ply++){
+  const ls=legal(s);if(!ls.length||s.h>=60)return null;
+  let m;
+  if(ply<3)m=ls[Math.random()*ls.length|0];
+  else if(Math.random()<(opt.rand??.07))m=ls[Math.random()*ls.length|0];
+  else m=think(s,{d:opt.d||2,ms:200,noise:opt.noise??45,blunder:0});
+  if(!m)return null;
+  const ns=make(s,m);
+  if(ply>=Math.min(plies,12)){const p=tryPuzzle(s,m,ns);if(p&&p.r>=(opt.min||0)&&p.r<=(opt.max||9999))return p}
+  s=ns;
+ }
+ return null}
+const api={toFEN,uci,fromUci,genPuzzle,tryPuzzle,hanging,attackers,analyse,MATE,START,fromFEN,legal,make,san,status,key,inCheck,sq,idx,think,evaluate,V};
 if(typeof module!=='undefined')module.exports=api;else (typeof window!=='undefined'?window:self).CE=api;
 })();

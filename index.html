@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Yoyo's Chess</title>
-<meta name="claude:search" content="A chess game against four computer opponents, from a half-asleep beginner bot to a strong one. Tap a piece to see its legal moves, then tap where it goes; take moves back, ask for a hint, resign or rematch. A two-player mode puts two friends' faces on the kings, with blue and orange pieces and a head-to-head score. A beginner coach grades every move from Best to Blunder, explains what was missed, warns about attacked pieces, gives opening tips, and shows your accuracy at the end. You earn an Elo-style rating that rises and falls after each game, with captured pieces and material advantage shown beside each player and a full move list. Dark room look with a warm flame-orange accent, a sand and clay wooden board and a pop-up when you win or lose.">
+<meta name="claude:search" content="A chess game against four computer opponents, from a half-asleep beginner bot to a strong one. Tap a piece to see its legal moves, then tap where it goes; take moves back, ask for a hint, resign or rematch. A two-player mode puts two friends' faces on the kings, with blue and orange pieces and a head-to-head score. Puzzles mode serves endless tactics puzzles made on the device, with a puzzle rating and a timed Puzzle Rush. A beginner coach grades every move from Best to Blunder, explains what was missed, warns about attacked pieces, gives opening tips, and shows your accuracy at the end. You earn an Elo-style rating that rises and falls after each game, with captured pieces and material advantage shown beside each player and a full move list. Dark room look with a warm flame-orange accent, a sand and clay wooden board and a pop-up when you win or lose.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#16151a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -51,6 +51,15 @@ main{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid
 .hintb::before{content:"";width:10px;height:10px;border-radius:50%;background:#1b1206;box-shadow:0 0 0 3px rgba(27,18,6,.25)}
 .hintb:disabled{opacity:.35;box-shadow:none;cursor:default}
 .coach .idea{color:#9fd3ff}
+.sq.bad::before{content:"";position:absolute;inset:0;background:rgba(255,60,60,.55)}
+.pzs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.pzs div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;color:var(--mute)}
+.pzs b{display:block;font:22px "Archivo Black",sans-serif;color:var(--ink)}
+.pzs .p{color:var(--good)}.pzs .m{color:var(--bad)}
+.rushbar{display:flex;gap:10px;align-items:center;font-weight:700}
+.rushbar .t{font:22px "Archivo Black",sans-serif;color:var(--fl2)}
+.rushbar .x{color:var(--bad);letter-spacing:2px}
+.lab.correct,.lab.solved{background:#2f7d4f;color:#fff}.lab.wrong{background:#ff5a5a;color:#2a0000}.lab.puzzle{background:var(--fl);color:#1b1206}
 .board{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;border-radius:8px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 6px #2a1a10;container-type:inline-size;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .sq{position:relative;border:0;padding:0;background:var(--lt);cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
 .sq.d{background:var(--dk)}
@@ -175,7 +184,7 @@ main{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid
 
  <div class="side">
   <section class="card">
-   <div class="seg" id="mode" style="margin:0 0 14px"><button data-m="bot">vs Bots</button><button data-m="duo">Yoyo vs Kooty</button></div>
+   <div class="seg" id="mode" style="margin:0 0 14px"><button data-m="bot">vs Bots</button><button data-m="duo">Yoyo vs Kooty</button><button data-m="puz">Puzzles</button></div>
    <div id="botopts">
     <h2>Pick your Yoyo</h2>
     <div class="bots" id="bots"></div>
@@ -185,6 +194,12 @@ main{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid
     <h2>Yoyo vs Kooty</h2>
     <p class="how" style="margin:0">Two players, one phone. Yoyo plays the blue pieces, Kooty the orange ones, and each king wears its owner's face. Not rated: it's for bragging rights.</p>
     <div class="seg" id="dseg"><span>Moves first</span><button data-y="w">Yoyo</button><button data-y="b">Kooty</button><button data-y="r">Random</button></div>
+   </div>
+   <div id="puzopts" hidden>
+    <h2>Puzzles</h2>
+    <div class="seg" id="pseg" style="margin-top:0"><button data-p="rated">Rated</button><button data-p="rush">Puzzle Rush</button></div>
+    <div class="pzs" id="pzs"></div>
+    <p class="how" id="pzhow" style="margin:0"></p>
    </div>
   </section>
   <section class="card">
@@ -198,7 +213,7 @@ main{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid
    <h2>Moves</h2>
    <div class="moves" id="moves"></div>
   </section>
-  <section class="card">
+  <section class="card" id="reccard">
    <h2>Your record</h2>
    <div class="rec" id="rec"></div>
    <div class="hist" id="hist"></div>
@@ -232,7 +247,7 @@ const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 let R=ld('yc.rating',{r:800,n:0,w:0,l:0,d:0,h:[]});
 let pref=ld('yc.pref',{bot:'yoyo',side:'w'});pref.mode=pref.mode||'bot';pref.ystart=pref.ystart||'w';
-let G=null,sel=-1,hintSq=[],token=0,worker=null;
+let G=null,sel=-1,hintSq=[],badSq=[],token=0,worker=null;
 const cbs={};let wid=0;
 const local=msg=>msg.kind==='coach'?{a:CE.analyse(msg.s,msg.m)}:{m:CE.think(msg.s,msg.bot)};
 try{worker=new Worker('bot.js');worker.onmessage=e=>{const c=cbs[e.data.id];delete cbs[e.data.id];c&&c.res(e.data)};
@@ -255,7 +270,7 @@ const S=()=>G.states[G.states.length-1];
 const botOf=()=>BOTS.find(b=>b.id===G.bot)||BOTS[1];
 const opp=t=>t==='w'?'b':'w',human=t=>G.duo||t===G.pc;
 const NM=t=>G.duo?(t===G.pc?'Yoyo':'Kooty'):(t===G.pc?'You':botOf().name);
-function save(){sv('yc.game',G&&{duo:G.duo,bot:G.bot,pc:G.pc,mv:G.moves.map(m=>[m.f,m.t,m.pr||0]),over:G.over})}
+function save(){if(G&&G.puz)return;sv('yc.game',G&&{duo:G.duo,bot:G.bot,pc:G.pc,mv:G.moves.map(m=>[m.f,m.t,m.pr||0]),over:G.over})}
 function restore(){const g=ld('yc.game',null);if(!g||g.over||!g.mv)return false;
  try{const s=CE.fromFEN(CE.START);G={duo:!!g.duo,bot:g.bot,pc:g.pc,states:[s],keys:[CE.key(s)],moves:[],over:null};
   for(const[f,t,pr]of g.mv){const m=CE.legal(S()).find(x=>x.f===f&&x.t===t&&(x.pr||0)===pr);if(!m)throw 0;push(m,true)}
@@ -296,7 +311,7 @@ function render(anim){
  let h='';
  for(let v=0;v<64;v++){const i=flip?63-v:v,r=i>>3,c=i&7,p=s.b[i],dk=(r+c)%2===1;
   const d=dests.find(m=>m.t===i);
-  const cl=['sq',dk&&'d',last&&(last.f===i||last.t===i)&&'last',sel===i&&'sel',hintSq.includes(i)&&'hint',chk===i&&'chk',d&&(p||d.ep?'ring':'dot')].filter(Boolean).join(' ');
+  const cl=['sq',dk&&'d',last&&(last.f===i||last.t===i)&&'last',sel===i&&'sel',hintSq.includes(i)&&'hint',badSq.includes(i)&&'bad',chk===i&&'chk',d&&(p||d.ep?'ring':'dot')].filter(Boolean).join(' ');
   const vr=v>>3,vc=v&7;
   h+=`<button class="${cl}" data-i="${i}" aria-label="${CE.sq(i)}${p?' '+(G.duo?NM(p===p.toUpperCase()?'w':'b')+'\'s ':p===p.toUpperCase()?'white ':'black ')+({k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'})[p.toLowerCase()]:''}">${p?(G.duo&&/k/i.test(p)?`<span class="pc fk ${p==='K'?'w':'b'}"><img src="${FACE((p==='K'?'w':'b')===G.pc?'yoyo':'kooty')}" alt=""></span>`:`<span class="pc ${p===p.toUpperCase()?'w':'b'}">${glyph(p)}</span>`):''}${vc===0?`<span class="co r">${8-r}</span>`:''}${vr===7?`<span class="co f">${'abcdefgh'[c]}</span>`:''}</button>`}
  board.innerHTML=h;
@@ -311,14 +326,14 @@ board.onclick=e=>{
  if(!human(s.t))return;
  const p=s.b[i],mine=p&&(p===p.toUpperCase()?'w':'b')===s.t;
  if(sel>=0){const cand=CE.legal(s).filter(m=>m.f===sel&&m.t===i);
-  if(cand.length){hintSq=[];sel=-1;if(cand.length>1)return promo(cand);return push(cand[0])}}
+  if(cand.length){hintSq=[];sel=-1;if(cand.length>1)return promo(cand);return play(cand[0])}}
  if(mine&&sel!==i){sel=i;if(!CE.legal(s).some(m=>m.f===i))FX.bad()}else sel=-1;
  render();
 };
 function promo(cand){
  const w=S().t==='w',pcol=G.duo?(w?'#6fa8ee':'#ff8f66'):(w?'#fffaf2':'#1d1714');
  open('promo',`<div class="tx"><h2>Promote to</h2><div class="opts">${['q','r','n','b'].map(x=>`<button data-p="${x}" aria-label="${({q:'Queen',r:'Rook',n:'Knight',b:'Bishop'})[x]}" style="color:${pcol};text-shadow:0 0 2px #000">${GL[x]+VS}</button>`).join('')}</div><div class="row"><button class="btn" data-x>Cancel</button></div></div>`);
- $('pop').onclick=e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.p)push(cand.find(m=>m.pr===b.dataset.p));else render()};
+ $('pop').onclick=e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.p)play(cand.find(m=>m.pr===b.dataset.p));else render()};
 }
 
 /* ---------- Bars: captured pieces + material, like chess.com ---------- */
@@ -331,7 +346,9 @@ function bars(){
  const cap=(c,adv)=>{const t=took(c);return (t?`<span>${[...t].map(x=>x+VS).join('')}</span>`:'')+(adv>0?`<em>+${adv}</em>`:'')};
  $('mcap').innerHTML=cap(G.pc,diff);$('bcap').innerHTML=cap(G.pc==='w'?'b':'w',-diff);
  const face=(el,who,c)=>{el.classList.add('face');el.style.setProperty('--fc',c==='w'?'#4f8fe0':'#ff7a4a');el.innerHTML=`<img src="${FACE(who)}" alt="">`};
- if(G.duo){$('bname').textContent='Kooty';face($('bav'),'kooty',opp(G.pc));$('mname').textContent='Yoyo';face($('mav'),'yoyo',G.pc);$('mer').textContent=''}
+ if(G.puz){$('bname').innerHTML=PZ.sub==='rush'?`Puzzle Rush <small>${PZ.cur?PZ.cur.r:''}</small>`:`Puzzle <small>${PZ.cur?PZ.cur.r:''}</small>`;$('bav').classList.remove('face');$('bav').textContent='?';
+  $('mav').classList.remove('face');$('mav').textContent='Me';$('mname').textContent='You';$('mer').textContent=PZ.sub==='rush'?'':`puzzle rating ${PR.r}`}
+ else if(G.duo){$('bname').textContent='Kooty';face($('bav'),'kooty',opp(G.pc));$('mname').textContent='Yoyo';face($('mav'),'yoyo',G.pc);$('mer').textContent=''}
  else{$('bname').innerHTML=`${b.name} <small>${b.r}</small>`;$('bav').classList.remove('face');$('bav').textContent=b.name[0];
   $('mav').classList.remove('face');$('mav').textContent='Me';$('mname').textContent='You';$('mer').textContent=R.r+(R.n<10?'?':'')}
 }
@@ -339,16 +356,20 @@ function moves(){
  const ms=G.moves;if(!ms.length){$('moves').innerHTML='<p class="empty" style="grid-column:1/-1">No moves yet.</p>';return}
  const MK={inaccuracy:'?!',mistake:'?',blunder:'??',miss:'×'};
  const cell=i=>{const x=ms[i];if(!x)return'<span></span>';const k=x.note&&x.note.k;return `<span class="${i===ms.length-1?'cur':''}">${x.san}${MK[k]?`<i class="mk ${k}" title="${x.note.lab}">${MK[k]}</i>`:''}</span>`};
- let h='';for(let i=0;i<ms.length;i+=2)h+=`<span class="n">${i/2+1}.</span>${cell(i)}${cell(i+1)}`;
+ const s0=G.states[0],off=s0.t==='b'?1:0,n0=s0.n||1;let h='';
+ for(let i=-off;i<ms.length;i+=2)h+=`<span class="n">${n0+(i+off)/2}.</span>${i<0?'<span>…</span>':cell(i)}${cell(i+1)}`;
  const el=$('moves');el.innerHTML=h;el.scrollTop=el.scrollHeight;
 }
-function buttons(){
- const live=!G.over;
- $('newg').textContent=live&&G.moves.length?'Resign':'New game';
- $('newg').classList.toggle('go',!(live&&G.moves.length));
- $('undo').disabled=!live||(G.duo?!G.moves.length:!G.moves.some((m,i)=>(i%2===0?'w':'b')===G.pc));
- $('hint').disabled=!live||!human(S().t);
- const dm=pref.mode==='duo';$('botopts').hidden=dm;$('duoopts').hidden=!dm;
+function buttons(){if(!G)return;
+ const live=!G.over,pz=!!G.puz;
+ $('newg').textContent=pz?(PZ.sub==='rush'?(PZ.rush&&PZ.rush.on?'End rush':'Start rush'):'Next puzzle'):live&&G.moves.length?'Resign':'New game';
+ $('newg').classList.toggle('go',pz?!(PZ.rush&&PZ.rush.on):!(live&&G.moves.length));
+ $('undo').textContent=pz?'Retry':'Take back';
+ $('undo').disabled=pz?(PZ.sub==='rush'||!PZ.cur||G.moves.length<2):!live||(G.duo?!G.moves.length:!G.moves.some((m,i)=>(i%2===0?'w':'b')===G.pc));
+ $('hint').disabled=pz?(!PZ.cur||PZ.done||S().t!==G.pc):!live||!human(S().t);
+ const dm=pref.mode;$('botopts').hidden=dm!=='bot';$('duoopts').hidden=dm!=='duo';$('puzopts').hidden=dm!=='puz';
+ document.querySelectorAll('#pseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===PZ.sub));
+ $('ctog').hidden=pz;$('reccard').hidden=pz;
  document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===pref.mode));
  document.querySelectorAll('#dseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.y===pref.ystart));
  document.querySelectorAll('#bots button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===pref.bot));
@@ -362,16 +383,18 @@ let CS={};
 function coachSay(o){CS={...CS,...o};paintCoach()}
 function paintCoach(){
  $('cavimg').src=IMG('win')||INIT('coach');
- const on=pref.coach!==false,l=$('clab');
+ const on=pref.coach!==false||!!(G&&G.puz),l=$('clab');
  $('ctog').textContent=on?'Coach on':'Coach off';$('ctog').setAttribute('aria-pressed',on);
  if(!on){l.hidden=true;$('cmv').textContent='';$('cfb').textContent='Coach is off. Turn it on for tips after every move.';$('cnow').textContent='';$('cidea').textContent='';$('crow').innerHTML='';return}
  if(CS.wait){l.hidden=true;$('cmv').textContent=CS.san||'';$('cfb').textContent='Looking at your move…';$('cnow').textContent='';$('cidea').textContent='';$('crow').innerHTML='';return}
  l.hidden=!CS.lab;if(CS.lab){l.textContent=CS.lab;l.className='lab '+CS.k}
  $('cmv').textContent=CS.lab?CS.san||'':'';
  $('cfb').innerHTML=CS.fb||'';$('cnow').innerHTML=CS.now||'';$('cidea').innerHTML=CS.idea&&G&&!G.over?`<b>Coach's idea:</b> ${CS.idea}`:'';
+ if(G&&G.puz){$('crow').innerHTML=CS.btns||'';return}
  $('crow').innerHTML=G&&!G.over?(CS.retry?'<button class="go" id="retry">Try again</button><button id="cshow">Show the better move</button>':'')+(CS.idea&&!CS.ideaShown?'<button id="cme">Show me</button>':''):'';
 }
 $('crow').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(G&&G.puz)return pzButton(b.id);
  if(b.id==='cme'){showSug();return}
  const bm=CS.bestM,bs=CS.bestSan;$('undo').onclick();
  if(b.id==='cshow'&&bm){hintSq=[bm.f,bm.t];render();coachSay({lab:null,fb:`The better move is highlighted in blue: <b>${bs}</b>. Can you see why?`,now:''})}};
@@ -392,7 +415,7 @@ function describe(s,m,ls){
  if(u==='p'&&n<=6&&/[cde]/.test('abcdefgh'[m.t&7]))return'Grab some space in the centre with a pawn.';
  return`I like a ${pn(m.pc)} move here. Which square helps it most?`}
 function suggest(show){
- if(!G||G.over||!human(S().t))return;
+ if(!G||G.puz||G.over||!human(S().t))return;
  const s=S(),n=G.moves.length,my=++sugTok;
  if(pref.coach!==false&&!show)coachSay({idea:'',ideaShown:false});
  ask({kind:'move',s,bot:{d:4,ms:1000,noise:0,blunder:0}}).then(r=>{
@@ -507,6 +530,7 @@ $('ov').onclick=e=>{if(e.target.id==='ov'&&!$('pop').classList.contains('promo')
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ov').classList.contains('on')&&!$('pop').classList.contains('promo'))close()});
 
 function record(){
+ if(pref.mode==='puz')return pzStats();
  $('myr').textContent=R.r;const l=R.h[0];
  $('myd').innerHTML=l?`<span style="color:${l.dl>=0?'var(--good)':'var(--bad)'}">${l.dl>=0?'+':''}${l.dl}</span>`:'';
  $('rec').innerHTML=`<div class="w"><b>${R.w}</b>Wins</div><div class="l"><b>${R.l}</b>Losses</div><div><b>${R.d}</b>Draws</div><div><b>${R.n?Math.round(100*(R.w+R.d/2)/R.n):0}%</b>Score</div>`;
@@ -516,23 +540,158 @@ function record(){
  $('hist').innerHTML=R.h.slice(0,8).map(x=>`<div><i class="${x.dl>=0?'p':'m'}">${x.dl>=0?'+':''}${x.dl}</i><span>${x.res==='W'?'Beat':x.res==='L'?'Lost to':'Drew with'} ${x.bot}</span><span>${x.r}</span></div>`).join('');
 }
 
+/* ---------- Puzzles ---------- */
+let PR=ld('yc.puzr',{r:800,n:0,ok:0,streak:0,best:0,h:[]}),RB=ld('yc.rush',{best:0});
+const PZ={sub:pref.psub||'rated',cur:null,step:0,failed:false,hinted:0,busy:false,rush:null,pack:null,pool:ld('yc.pool',[]),seen:new Set(ld('yc.seen',[])),gen:null,genBusy:false,tmr:null};
+const play=m=>G&&G.puz?pzMove(m):push(m);
+const pzKey=p=>p.fen+'|'+p.pre;
+function pzAll(){return(PZ.pack||[]).concat(PZ.pool)}
+async function pzLoad(){
+ if(PZ.pack)return;
+ try{const a=await (await fetch('puzzles.json')).json();PZ.pack=a.map(x=>({fen:x[0],pre:x[1],sol:x[2].split(' '),r:x[3],theme:x[4]}))}catch(e){PZ.pack=[]}}
+/* Background puzzle maker: keeps a supply near the player's level, so puzzles never run out. */
+function pzGen(){
+ if(PZ.genBusy||pref.mode!=='puz')return;
+ const near=pzAll().filter(p=>!PZ.seen.has(pzKey(p))&&Math.abs(p.r-PR.r)<=200).length;
+ if(near>=25&&PZ.pool.length>=40)return;
+ try{if(!PZ.gen){PZ.gen=new Worker('bot.js');PZ.gen.onmessage=e=>{PZ.genBusy=false;const p=e.data.p;
+   if(p){PZ.pool.push({...p,sol:p.sol});if(PZ.pool.length>400)PZ.pool.splice(0,PZ.pool.length-400);sv('yc.pool',PZ.pool)}
+   setTimeout(pzGen,200)};PZ.gen.onerror=()=>{PZ.genBusy=false;PZ.gen=null}}}catch(e){return}
+ PZ.genBusy=true;const lo=PR.r-150;
+ PZ.gen.postMessage({id:0,kind:'gen',opt:lo>700?{min:lo,max:PR.r+250,d:3,noise:30}:{max:PR.r+250}});
+}
+function pzPick(target){
+ const all=pzAll(),fresh=all.filter(p=>!PZ.seen.has(pzKey(p)));
+ const from=fresh.length?fresh:all;if(!from.length)return null;
+ const near=from.slice().sort((a,b)=>Math.abs(a.r-target)-Math.abs(b.r-target)).slice(0,8);
+ return near[Math.random()*near.length|0]}
+function pzStats(){
+ const l=PR.h[0];
+ $('pzs').innerHTML=PZ.sub==='rush'?`<div><b>${PZ.rush?PZ.rush.score:0}</b>Score</div><div><b>${RB.best}</b>Best</div><div><b class="${PZ.rush&&PZ.rush.strikes?'m':''}">${PZ.rush?PZ.rush.strikes:0}/3</b>Strikes</div>`
+  :`<div><b>${PR.r}</b>Puzzle rating${l?` <span class="${l.d>=0?'p':'m'}">${l.d>=0?'+':''}${l.d}</span>`:''}</div><div><b>${PR.ok}/${PR.n}</b>Solved</div><div><b>${PR.streak}</b>Streak</div>`;
+ $('pzhow').textContent=PZ.sub==='rush'?'Solve as many as you can in 5 minutes. Puzzles get harder as you go; three wrong answers and the rush is over.':'Find the best move. Solve it first time and your puzzle rating goes up; a wrong move or a hint costs points. New puzzles are made on this device as you play, so they never run out.';
+ if(pref.mode==='puz'){$('myr').textContent=PZ.sub==='rush'?RB.best:PR.r;$('myd').innerHTML='';document.querySelector('.chip small').textContent=PZ.sub==='rush'?'Rush best':'Puzzle rating'}
+}
+async function pzNext(){
+ clearTimeout(PZ.wait);
+ await pzLoad();
+ const target=PZ.sub==='rush'?Math.min(2200,450+PZ.rush.score*70):PR.r;
+ const p=pzPick(target);
+ if(!p){coachSay({lab:null,fb:'Making some puzzles for you…',btns:''});PZ.wait=setTimeout(pzNext,1500);pzGen();return}
+ PZ.seen.add(pzKey(p));sv('yc.seen',[...PZ.seen].slice(-3000));
+ PZ.cur=p;PZ.step=0;PZ.failed=false;PZ.hinted=0;PZ.done=false;badSq=[];hintSq=[];sel=-1;
+ const s=CE.fromFEN(p.fen),pre=CE.fromUci(s,p.pre);
+ G={puz:true,pc:CE.make(s,pre).t,bot:pref.bot,duo:false,states:[s],keys:[CE.key(s)],moves:[],over:null};
+ render();pzStats();
+ coachSay({lab:'Puzzle',k:'puzzle',san:'',fb:`${G.pc==='w'?'White':'Black'} to move. Find the best move.`,now:'',idea:'',btns:''});
+ say('');
+ PZ.wait=setTimeout(()=>{if(G.puz&&PZ.cur===p){pzApply(pre,false)}},650);
+ pzGen();
+}
+function pzApply(m,me){
+ const s=S(),san=CE.san(s,m),ns=CE.make(s,m);
+ G.states.push(ns);G.keys.push(CE.key(ns));G.moves.push({...m,san});
+ if(san.includes('+')||san.includes('#'))FX.check();else if(m.k)FX.castle();else if(m.cap)FX.capture(me);else FX.move(me);
+ render(m);return san}
+function pzRate(win){
+ if(PZ.sub==='rush'||PZ.rated)return;PZ.rated=true;
+ const p=PZ.cur,E=1/(1+10**((p.r-PR.r)/400)),K=PR.n<20?32:20,d=Math.round(K*((win?1:0)-E));
+ PR.r=Math.max(100,PR.r+d);PR.n++;if(win){PR.ok++;PR.streak++;PR.best=Math.max(PR.best,PR.streak)}else PR.streak=0;
+ PR.h.unshift({d,r:PR.r,win});PR.h=PR.h.slice(0,20);sv('yc.puzr',PR);pzStats();return d}
+function pzMove(m){
+ if(PZ.done||!PZ.cur||S().t!==G.pc)return;
+ const want=PZ.cur.sol[PZ.step],u=CE.uci(m),ns=CE.make(S(),m),mate=!CE.legal(ns).length&&CE.inCheck(ns);
+ if(u===want||mate){
+  hintSq=[];badSq=[];const san=pzApply(m,true);PZ.step++;
+  if(mate||PZ.step>=PZ.cur.sol.length)return pzSolved(san);
+  coachSay({lab:'Correct',k:'correct',san,fb:'Keep going…',btns:''});
+  const reply=CE.fromUci(S(),PZ.cur.sol[PZ.step]);
+  PZ.wait=setTimeout(()=>{if(!G.puz||!reply)return;pzApply(reply,false);PZ.step++;coachSay({fb:'Correct! Now find the next move.'})},500);
+  return}
+ // wrong
+ FX.bad();badSq=[m.f,m.t];sel=-1;render();setTimeout(()=>{badSq=[];if(G.puz)render()},700);
+ const san=CE.san(S(),m);
+ if(PZ.sub==='rush'){PZ.rush.strikes++;pzStats();coachSay({lab:'Wrong',k:'wrong',san,fb:`Not ${san}. The answer was <b>${pzSolSan()}</b>.`,btns:''});
+  if(PZ.rush.strikes>=3)return pzRushEnd('strikes');PZ.done=true;PZ.wait=setTimeout(pzNext,1300);return}
+ const first=!PZ.failed;PZ.failed=true;const d=first?pzRate(false):null;
+ coachSay({lab:'Wrong',k:'wrong',san,fb:`${san} isn't it.${d!=null?` Puzzle rating ${d>=0?'+':''}${d}.`:''} Try again, or see the solution.`,btns:'<button class="go" id="pzsol">Show solution</button><button id="pznext">Next puzzle</button>'});
+}
+function pzSolSan(){let s=S(),out=[];for(const u of PZ.cur.sol.slice(PZ.step)){const m=CE.fromUci(s,u);if(!m)break;out.push(CE.san(s,m));s=CE.make(s,m)}return out.join(' ')}
+function pzSolved(san){
+ PZ.done=true;
+ if(PZ.sub==='rush'){PZ.rush.score++;FX.good&&FX.good();pzStats();coachSay({lab:'Solved',k:'solved',san,fb:`Nice! ${PZ.cur.theme}.`,btns:''});PZ.wait=setTimeout(pzNext,700);return}
+ const d=!PZ.failed&&!PZ.hinted?pzRate(true):null;FX.win();
+ coachSay({lab:'Solved',k:'solved',san,fb:`${PZ.failed||PZ.hinted?'Solved, with some help.':'Solved!'} Theme: <b>${PZ.cur.theme}</b> · puzzle rated ${PZ.cur.r}.${d!=null?` Your puzzle rating ${d>=0?'+':''}${d} → ${PR.r}.`:''}`,btns:'<button class="go" id="pznext">Next puzzle</button>'});
+ say(PR.streak>2?`${PR.streak} in a row!`:'');buttons();
+}
+function pzShowSolution(){
+ PZ.done=true;if(!PZ.failed){PZ.failed=true;pzRate(false)}
+ const go=()=>{if(!G.puz||PZ.step>=PZ.cur.sol.length){coachSay({lab:'Puzzle',k:'puzzle',fb:`That was the solution. Theme: <b>${PZ.cur.theme}</b>.`,btns:'<button class="go" id="pznext">Next puzzle</button><button id="pzretry">Try it again</button>'});return}
+  const m=CE.fromUci(S(),PZ.cur.sol[PZ.step]);if(!m)return;pzApply(m,S().t===G.pc);PZ.step++;PZ.wait=setTimeout(go,750)};
+ coachSay({fb:'Here\'s how it goes…',btns:''});go()}
+function pzRetry(){
+ if(!PZ.cur)return;clearTimeout(PZ.wait);
+ G.states=G.states.slice(0,2);G.keys=G.keys.slice(0,2);G.moves=G.moves.slice(0,1);PZ.step=0;PZ.done=false;hintSq=[];badSq=[];sel=-1;render();
+ coachSay({lab:'Puzzle',k:'puzzle',san:'',fb:`Again: ${G.pc==='w'?'White':'Black'} to move.${PZ.failed?' (No rating change this time.)':''}`,btns:''})}
+function pzHint(){
+ if(!PZ.cur||PZ.done||S().t!==G.pc)return;
+ const m=CE.fromUci(S(),PZ.cur.sol[PZ.step]);if(!m)return;
+ PZ.hinted++;
+ if(PZ.sub!=='rush'&&!PZ.failed&&PZ.hinted===1){const d=pzRate(false);PZ.failed=true;say(`Hint used: puzzle rating ${d}.`)}
+ if(PZ.hinted===1){hintSq=[m.f];coachSay({fb:`Hint: move the ${pn(m.pc)} on ${CE.sq(m.f)}. Tap Hint again to see where.`})}
+ else{hintSq=[m.f,m.t];coachSay({fb:`The move is <b>${CE.san(S(),m)}</b>.`})}
+ render()}
+function pzButton(id){if(id==='pzrush')return pzRushStart();if(id==='pznext')pzNext();if(id==='pzsol')pzShowSolution();if(id==='pzretry')pzRetry()}
+function pzRushStart(){
+ clearInterval(PZ.tmr);PZ.rush={on:true,score:0,strikes:0,end:Date.now()+300000};PZ.sub='rush';
+ PZ.tmr=setInterval(()=>{if(!PZ.rush||!PZ.rush.on)return clearInterval(PZ.tmr);const left=Math.max(0,PZ.rush.end-Date.now());
+  const t=`${Math.floor(left/60000)}:${String(Math.floor(left/1000)%60).padStart(2,'0')}`;
+  say(`Time left ${t} · score ${PZ.rush.score} · strikes ${PZ.rush.strikes}/3`);
+  if(G&&G.puz)$('bname').innerHTML=`Rush <span style="color:var(--fl2)">${t}</span> <small>${PZ.rush.score} solved · ${'✗'.repeat(PZ.rush.strikes)||'no strikes'}</small>`;
+  if(!left)pzRushEnd('time')},250);
+ FX.start();pzNext();buttons()}
+function pzRushEnd(why){
+ if(!PZ.rush||!PZ.rush.on)return;PZ.rush.on=false;clearInterval(PZ.tmr);clearTimeout(PZ.wait);PZ.done=true;
+ const sc=PZ.rush.score,nb=sc>RB.best;if(nb){RB.best=sc;sv('yc.rush',RB)}pzStats();buttons();
+ const btns=`<div class="row"><button class="btn go" data-a="rush">Go again</button><button class="btn" data-x>Close</button></div>`;
+ const head=why==='time'?'Time\'s up!':why==='strikes'?'Three strikes.':'Rush over.';
+ if(nb&&sc>0){FX.win();open('win',`${PIC('win','A grin over a lit lighter')}<div class="tx"><h2>New best: ${sc}!</h2><p>${head} You're on fire.</p>${btns}</div>`)}
+ else{FX.lose();open('lose',`${PIC('lose','Two friends fast asleep')}<div class="tx"><h2>${sc} solved</h2><p>${head} You got put to sleep. Best: ${RB.best}.</p>${btns}</div>`)}
+ $('pop').onclick=e=>{const x=e.target.closest('button');if(!x)return;close();if(x.dataset.a==='rush')pzRushStart()};
+ coachSay({lab:null,fb:`Rush over: ${sc} solved.`,btns:''});say('');
+}
+function pzEnter(){
+ token++;$('think').classList.remove('on');clearTimeout(PZ.wait);
+ if(PZ.sub==='rush'){PZ.rush=null;G={puz:true,pc:'w',bot:pref.bot,states:[CE.fromFEN(CE.START)],keys:[],moves:[],over:null};render();pzStats();
+  coachSay({lab:'Puzzle',k:'puzzle',san:'',fb:'Puzzle Rush: 5 minutes, 3 strikes. Press Start rush when you\'re ready.',now:'',idea:'',btns:'<button class="go" id="pzrush">Start rush</button>'})}
+ else pzNext();
+ buttons()}
+function pzLeave(){clearInterval(PZ.tmr);clearTimeout(PZ.wait);if(PZ.rush)PZ.rush.on=false;PZ.cur=null;document.querySelector('.chip small').textContent='Your rating';record()}
+$('pseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(PZ.rush&&PZ.rush.on)return say('Finish or end the rush first.');PZ.sub=b.dataset.p;pref.psub=PZ.sub;sv('yc.pref',pref);pzEnter()};
+
 /* ---------- Controls ---------- */
 $('bots').innerHTML=BOTS.map(b=>`<button data-b="${b.id}"><b>${b.name} · ${b.r}</b><span>${b.blurb}</span></button>`).join('');
 $('bots').onclick=e=>{const b=e.target.closest('button');if(!b)return;pref.bot=b.dataset.b;sv('yc.pref',pref);
  if(!G.moves.length&&!G.over){newGame()}else{buttons();say(G.over?'Press New game to play them.':'They\'ll be your next opponent.')}};
 $('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;pref.side=b.dataset.c;sv('yc.pref',pref);
  if(!G.moves.length&&!G.over)newGame();else{buttons();say('Applies from the next game.')}};
-$('mode').onclick=e=>{const b=e.target.closest('button');if(!b)return;pref.mode=b.dataset.m;sv('yc.pref',pref);
+$('mode').onclick=e=>{const b=e.target.closest('button');if(!b)return;const was=pref.mode,to=b.dataset.m;
+ if(PZ.rush&&PZ.rush.on)return say('Finish or end the rush first.');
+ pref.mode=to;sv('yc.pref',pref);
+ if(to==='puz'){if(was!=='puz')pzEnter();return}
+ if(G.puz){pzLeave();CS={};if(restore()&&G.duo===(to==='duo')){render();paintCoach();say('Back to your game.');botTurn();suggest()}else newGame();return}
  if(!G.moves.length&&!G.over)newGame();else{buttons();say(G.over?'Press New game to start.':'Finish or resign this game first, then press New game.')}};
 $('dseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;pref.ystart=b.dataset.y;sv('yc.pref',pref);
  if(!G.moves.length&&!G.over)newGame();else{buttons();say('Applies from the next game.')}};
 $('newg').onclick=()=>{
+ if(G.puz){if(PZ.sub==='rush')return PZ.rush&&PZ.rush.on?pzRushEnd('ended'):pzRushStart();return pzNext()}
  if(!G.over&&G.moves.length){
   const lo=G.duo?S().t:G.pc;
   open('draw',`<div class="tx"><h2>${G.duo?NM(lo)+' resigns?':'Resign?'}</h2><p>${G.duo?`${NM(opp(lo))} gets the win.`:`It counts as a loss against ${botOf().name}.`}</p><div class="row"><button class="btn go" data-r>Resign</button><button class="btn" data-x>Keep playing</button></div></div>`);
   $('pop').onclick=e=>{const x=e.target.closest('button');if(!x)return;close();if(x.dataset.r!==undefined)end({r:opp(lo),why:'resignation'},true)};
  }else newGame()};
 $('undo').onclick=()=>{
+ if(G.puz)return pzRetry();
  if(G.over)return;token++;$('think').classList.remove('on');
  if(G.duo){G.states.pop();G.keys.pop();G.moves.pop()}
  else{do{G.states.pop();G.keys.pop();G.moves.pop()}while(G.moves.length&&S().t!==G.pc);
@@ -540,14 +699,15 @@ $('undo').onclick=()=>{
  sel=-1;hintSq=[];save();render();say('Move taken back.');if(pref.coach!==false)coachSay({lab:null,retry:false,fb:'Move taken back. Have another look: checks, captures, threats.',now:''});
  if(pref.coach!==false)suggest();
 };
-$('hint').onclick=()=>{if(G.over||!human(S().t))return;say('Coach Yoyo is looking…');showSug()};
+$('hint').onclick=()=>{if(G.puz)return pzHint();if(G.over||!human(S().t))return;say('Coach Yoyo is looking…');showSug()};
 {const sb=$('fxs'),hb=$('fxh');
  const paint=()=>{sb.textContent=FX.sound?'Sound on':'Sound off';sb.setAttribute('aria-pressed',FX.sound);hb.textContent=FX.haptic?'Vibration on':'Vibration off';hb.setAttribute('aria-pressed',FX.haptic)};
  sb.onclick=()=>{FX.set('sound',!FX.sound);paint();if(FX.sound)setTimeout(()=>FX.move(true),150)};hb.onclick=()=>{FX.set('haptic',!FX.haptic);paint()};paint()}
 
 window.refreshPhotos=()=>{if(G)render();paintCoach()};
 paintCoach();record();
-if(restore()){render();say(S().t===G.pc?'Welcome back. Your move.':'');botTurn();if(pref.coach!==false)suggest()}else newGame();
+if(pref.mode==='puz')pzEnter();
+else if(restore()){render();say(S().t===G.pc?'Welcome back. Your move.':'');botTurn();if(pref.coach!==false)suggest()}else newGame();
 }
 </script>
 <script src="lock.js"></script>
